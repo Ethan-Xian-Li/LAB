@@ -1,0 +1,173 @@
+{
+    "name": "LAB", // experiments name
+    "smoketest": false,
+    "gpu_ids": "cpu", // gpu id
+    "seed": 3409, // random seed
+    "path": { //set every part file path
+        "results": "results", // code, logger and checkpoint are saved here
+        "code": "code", // code backup
+        "logger": "log", // path of tensorboard logger
+        "checkpoint": {
+            "prepared_cp": "prepared_cp",
+            "result_cp": "result_cp"
+        },
+        "samples": "samples",
+        "data": {
+            "prepared_data": "prepared_data",
+            "result_data": "result_data"
+        }
+    },
+    "model": {
+        "which_model": {
+            "name": [
+                "models.model", //models.benchmarks; models.model
+                "LAB" // DelayObli, DelayMin, DBAG, ExSearchAcq, OptCVX, OptDNN; LAB_OT, LAB, LAB_X
+            ],
+            "args": {
+                "scheduler": {
+                    "type": "Step", // Step or Reduce
+                    "lr_factor": 0.1, // for Reudce only
+                    "patience": 10 // for Reudce only
+                },
+                "optimizers": {
+                    "lr": 1e-2,
+                    "weight_decay": 1e-4
+                },
+                "which_losses": "BCE", // loss: CE, MSE, BCE, etc.
+                "which_optimizer": "Adam",
+                "cp_resume": false,
+                "train": {
+                    // arguments for basic training
+                    "n_epoch": 3000, // max epochs
+                    "training_interval": 20,
+                    // for time correlated task such as selfdriving, we reset the environment periodically for data augmentation
+                    "env_reset_interval": null, // null default for no env_reset
+                    "sample_batch_size": 128,
+                    "memory_size": 512,
+                    "candi_action": {
+                        "num_init_per_user": 8, // intial candidates number, no more than num_decisioin^num_user
+                        "num_update_interval": 32 // update number of candidate actions adaptively every num_update_interval, null to shut down
+                    }
+                },
+                "results": {
+                    "name": {
+                        "candi_num": "candi_num.pickle",
+                        "best_action_id": "best_action_id.pickle",
+                        "state": "state.pickle",
+                        "degact": "degact.pickle",
+                        "bandact": "bandact.pickle",
+                        "reward": "reward.pickle",
+                        "loss": "loss.pickle",
+                        "acc": "acc.pickle",
+                        "regret": "regret.pickle",
+                        "inf_confidence": "inf_confidence.pickle",
+                        "avg_delay": "avg_delay.pickle",
+                        "total_delay": "total_delay.pickle",
+                        "reward_elements": "reward_elements.pickle",
+                        "user_channel_index": "user_channel_index.pickle",
+                        "user_screen_index": "user_screen_index.pickle"
+                    }
+                }
+            }
+        },
+        "actor_network": {
+            "name": [
+                "networks.drl_network",
+                "ActorTransformer"
+            ],
+            "cp_filename": "cp_drl_actortransformer.pth",
+            "args": {
+                "input_state_dims_drl_per_user": 5, // length of state per user for DRL. no more than state_length_per_user.
+                "his_length": 1, // the number of past history time slots
+                "embedding_size": 64,
+                "num_heads": 4,
+                "num_layers": 2, // number of transformer layers
+                "dropout": 0.1
+            }
+        },
+        "objective": {
+            "name": [
+                "objs.obj_func",
+                "MinLatMinusConf"
+            ],
+            "args": {
+                "task": {
+                    "name": "SelfDriving",
+                    "inf_result_file_name": "SelfDriving_yolo11x.pickle",
+                    "max_num_data": 15000,
+                    "resolution": 2304000 // 1920 * 1200
+                },
+                "num_user": 3, // number of users
+                "state_length_per_user": 5, // state length of each user, [channel state, degact, bandact, cum_confidence, delay]
+                "num_decision": 4, // number of degradation level, i.e., discrete actions
+                "degrade_level": [
+                    1,
+                    0.5,
+                    0.25,
+                    0.125
+                ],
+                "weight_factors": {
+                    "inference": 1,
+                    "delay": 1,
+                    "scale_reward": 100, // to improve training convergence
+                    "scale_channel": 1e7 // to improve performance of cvx
+                },
+                "BandAlloc": {
+                    "solver": "dnn", // cvx or dnn
+                    "dataset": {
+                        "name": "train_cvx_dataset_{}_{}_channel_num_user{}_de{}_wd{}.pickle" //saved at data/mydata folder
+                    },
+                    "cp_filename": "cp_{}.pth" // only used for dnn. {} (please keep it), will be automatically added when saving cp_filename
+                }
+            }
+        },
+        "bo_network": {
+            "name": [
+                "networks.bo_network",
+                "BoModule"
+            ],
+            "args": {
+                "acquisition_func": "UpperConfidenceBound", // see the Analytic Acquisition Functions in ...\botorch\acquisition\analytic.py
+                "use_rbf_in_cont_kernel": true, // if ture, use rbf; otherwise, use Matern
+                "use_dis_kernel": true, // if ture, use CategoricalKernel; otherwise, use RBF
+                "model_update_interval": 20,
+                "std_update_interval": 50, //only for Input EWMAStandardizer
+                "clip_num": 256, // null default for no cliping
+                "bo_filename": "bo_data.pt" // {} (please keep it) is the number of users, will be automatically added when saving filename
+            }
+        },
+        "wireless_com": {
+            "name": [
+                "wirelesscom.comm_modules",
+                "WirelessComm"
+            ],
+            "args": {
+                "channel": "rayleigh", // Rayleigh, can be extended to Rician
+                "user_deployment": {
+                    "type": "MovingSquare", // MovingSquare, RandomDeploy, FixDeploy
+                    // for MovingSquare only
+                    "width": 100,
+                    "height": 50,
+                    "speed": 5,
+                    "moving_time_slot": 0.5, // perform an image task every 0.5 sec
+                    // for RandomDeploy only
+                    "max_dis": 50,
+                    "min_dis": 20,
+                    "mean_dis": 35,
+                    "var_dis": 15,
+                    // for FixDeploy only
+                    "dis_start": 5,
+                    "dis_gap": 5,
+                    "static_channel_flag": false // if ture, we consider time-invariant channel, with FixDeploy or RandomDeploy only //
+                },
+                "pathloss_exp": 2.4, // path loss exponent
+                "ga": 4.11, // antenna gain
+                "w": 5e6, // total bandwidth, 1e6 * num_user
+                "n0": -174, // dBm/Hz
+                "fc": 2.4e9, // carrier frequency
+                "max_num_user": 10, // maximum number of users, used for generating channels
+                "pt": 0.1 //transmit power
+            }
+        }
+    }
+}

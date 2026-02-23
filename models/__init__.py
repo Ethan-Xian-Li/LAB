@@ -1,0 +1,21 @@
+from utils.utils import init_obj
+
+
+def create_model(**cfg_model):
+    """ create_model """
+    opt = cfg_model['opt']
+    logger = cfg_model['logger']
+
+    model_opt = opt['model']['which_model']
+    model_opt['args'].update(cfg_model)
+    model = init_obj(model_opt, logger, default_file_name='models.model', init_type='Model')
+
+    return model
+
+
+def define_loss(logger, loss_opt):
+    return init_obj(loss_opt, logger, default_file_name='models.loss', init_type='Loss')
+
+
+def define_metric(logger, metric_opt):
+    return init_obj(metric_opt, logger, default_file_name='models.metric', init_type='Metric')
