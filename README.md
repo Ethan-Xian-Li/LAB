@@ -90,10 +90,10 @@ For all $A$ degraded datasets, performing task inference using [YOLO](https://gi
 - Create your own SelfDriving_yolo11x.pickle and place it in directory: `data/prepared_data/SelfDriving_yolo11x.pickle`
 
 ## 3. Running the Algorithm<a name="running-the-algorithm"></a>
-> [!IMPORTANT]
+> [!NOTE]
 > **Before running the code:** please set your project `base_dir` in 'configs/config.py' to ensure all the data and results paths are correcly resolved.
 ```bash
-cd .../MyProjects/DREBOGpytorch
+cd .../path/to/your/LAB
 python main.py --config_file=UCB_CAT_RBF_wdelay1_clip256.json
 ```
 
